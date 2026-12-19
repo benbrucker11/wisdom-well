@@ -24,7 +24,13 @@ four phases (see `README.md`). Next.js App Router + TypeScript + Postgres/Prisma
   publicly.
 - **Every entry read goes through `visibleEntriesFor` / `visibleEntry`**
   (`lib/release/index.ts`). No page or route queries the `Entry` table
-  directly. A gated entry must be *absent*, not hidden-with-a-placeholder.
+  directly. A gated entry must be *absent*, not hidden-with-a-placeholder —
+  with one exception (decided Dec 2026): **Sealed Letters**
+  (`/confirmations`, `lib/release/sealed.ts`) shows each *intended recipient*
+  a locked tile with the title, `Entry.openWhenNote` and when it opens, plus a
+  countdown or a "Request to open" (`OpenRequest`, 14-day cooldown, approved
+  by the living author or else the steward). Never the body or media, and
+  nobody outside the rule's recipients sees the tile.
 - **`lib/*` modules imported by `scripts/` and `prisma/seed.ts` must not
   `import "server-only"`** — it throws under plain Node. Auth is the exception
   (never imported by scripts). Use a comment noting the module is server-only in
@@ -44,8 +50,10 @@ four phases (see `README.md`). Next.js App Router + TypeScript + Postgres/Prisma
   (`raw-audio/` vs `raw-video/` keys); `mediaUrl` is an attachment rendered by
   file type. With S3 set, uploads are direct (signed PUT) and `/api/media`
   redirects to a signed GET after the visibility check.
-- The dashboard must never reveal that someone added wisdom the viewer can't
-  see — family news is people, dates, and family prompts only.
+- The dashboard, Wisdom page and family well must never reveal that someone
+  added wisdom the viewer can't see — family news is people, dates, and family
+  prompts only. Sealed-letter tiles live only on the Sealed Letters page.
+- "Your well" has no levels or targets (no gamified incentives, Dec 2026).
 - Tests: `npm test` is pure and needs no DB. `npm run e2e` drives the real
   engines against a throwaway Postgres (`embedded-postgres`).
 - Secrets (`ASSEMBLYAI_API_KEY`, `ANTHROPIC_API_KEY`, SMTP, S3) are proxied

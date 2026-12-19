@@ -90,6 +90,9 @@ export default async function RootLayout({
               <Link href="/entries" className="text-mist no-underline hover:text-white">
                 Wisdom
               </Link>
+              <Link href="/confirmations" className="text-mist no-underline hover:text-white">
+                Sealed Letters
+              </Link>
               <Link href="/family" className="text-mist no-underline hover:text-white">
                 Family
               </Link>

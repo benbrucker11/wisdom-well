@@ -337,6 +337,21 @@ export async function addRule(formData: FormData) {
   revalidatePath(`/entries/${entry.id}`);
 }
 
+/** The author's own words for when a sealed letter should be opened. */
+const OPEN_WHEN_NOTE_MAX = 200;
+
+export async function setOpenWhenNote(formData: FormData) {
+  const entryId = str(formData, "entryId");
+  const { entry } = await authorEntry(entryId);
+  const note = str(formData, "openWhenNote").slice(0, OPEN_WHEN_NOTE_MAX);
+  await prisma.entry.update({
+    where: { id: entry.id },
+    data: { openWhenNote: note || null },
+  });
+  revalidatePath(`/entries/${entry.id}`);
+  revalidatePath("/confirmations");
+}
+
 export async function deleteRule(formData: FormData) {
   const entryId = str(formData, "entryId");
   const ruleId = str(formData, "ruleId");

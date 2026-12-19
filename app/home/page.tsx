@@ -266,21 +266,24 @@ export default async function HomePage({
         <aside className="space-y-8">
           <section aria-labelledby="yourwell" className="card text-center">
             <h2 id="yourwell" className="font-serif text-xl text-ink">Your well</h2>
-            <div className="mt-3 flex justify-center">
+            <Link
+              href="/entries"
+              className="mt-3 flex justify-center rounded-field no-underline transition-opacity hover:opacity-90"
+              aria-label={`Your well: ${well.total} ${well.total === 1 ? "piece" : "pieces"} of wisdom. Open the Wisdom page.`}
+            >
               <WellGraphic
                 fill={well.fill}
-                level={well.level}
-                label={`Your well: ${well.total} pieces of wisdom, level ${well.level}`}
+                label={`Your well: ${well.total} ${well.total === 1 ? "piece" : "pieces"} of wisdom`}
               />
-            </div>
+            </Link>
             <p className="mt-2 text-ink">
               {well.total === 0
                 ? "Empty for now — your first answer starts it."
                 : `${well.total} ${well.total === 1 ? "piece" : "pieces"} of wisdom`}
             </p>
             {well.total > 0 ? (
-              <p className="text-sm text-ink-soft">
-                {well.toNextLevel} more to reach level {well.level + 1}
+              <p className="text-sm">
+                <Link href="/entries">See your wisdom</Link>
               </p>
             ) : null}
           </section>

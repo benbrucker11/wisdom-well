@@ -4,7 +4,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireMember } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { confirmEvent, evaluateFamily } from "@/lib/release";
+import { sendEmail } from "@/lib/mail";
+import {
+  confirmEvent,
+  decideOpenRequest,
+  evaluateFamily,
+  requestToOpen,
+} from "@/lib/release";
+import { requestOrigin } from "@/lib/request-origin";
 
 function str(formData: FormData, key: string): string {
   return String(formData.get(key) ?? "").trim();
@@ -80,4 +87,72 @@ export async function confirmAuthorDeathAction(formData: FormData) {
 
   await evaluateFamily(member.familyId);
   revalidatePath("/confirmations");
+}
+
+// --- Sealed Letters: requests to open (Dec 2026) --------------------------
+
+async function emailMember(memberId: string | null, subject: string, lines: string[]) {
+  if (!memberId) return;
+  const target = await prisma.member.findUnique({
+    where: { id: memberId },
+    include: { user: { select: { email: true } } },
+  });
+  if (!target?.user?.email) return;
+  try {
+    await sendEmail({ to: target.user.email, subject, text: lines.join("\n") });
+  } catch (err) {
+    // The request is saved and shown on the page either way.
+    console.error("sealed-letter email failed", err);
+  }
+}
+
+/** A recipient asks to open a sealed letter meant for them. */
+export async function requestToOpenAction(formData: FormData) {
+  const { member } = await requireMember();
+  const entryId = str(formData, "entryId");
+
+  const result = await requestToOpen(member.familyId, member.id, entryId);
+  if (!result.ok) {
+    redirect(`/confirmations?error=${result.reason === "cooldown" ? "cooldown" : "request"}`);
+  }
+
+  if (result.approverMemberId) {
+    const origin = await requestOrigin();
+    await emailMember(result.approverMemberId, "A request to open a sealed letter", [
+      `${member.givenName} ${member.familyName} has asked to open a sealed letter that is meant for them.`,
+      "",
+      `You can approve it, or say "not yet", on the Sealed Letters page: ${origin}/confirmations`,
+    ]);
+  }
+
+  revalidatePath("/confirmations");
+  redirect("/confirmations?requested=1");
+}
+
+/** The author (or steward) approves a request, or answers "Not yet". */
+export async function decideOpenRequestAction(formData: FormData) {
+  const { member } = await requireMember();
+  const requestId = str(formData, "requestId");
+  const approve = str(formData, "decision") === "approve";
+
+  const result = await decideOpenRequest({
+    familyId: member.familyId,
+    deciderMemberId: member.id,
+    requestId,
+    approve,
+  });
+  if (!result.ok) redirect("/confirmations?error=decide");
+
+  if (result.approved) {
+    const origin = await requestOrigin();
+    await emailMember(result.requesterMemberId, "A sealed letter has opened for you", [
+      "A letter you asked to open is now waiting for you in Wisdom Well.",
+      "",
+      `Read it on the Wisdom page: ${origin}/entries`,
+    ]);
+  }
+
+  revalidatePath("/confirmations");
+  revalidatePath("/entries");
+  redirect(`/confirmations?decided=${approve ? "approved" : "declined"}`);
 }

@@ -44,6 +44,8 @@ model User {
   // When the one-time "Wisdom Well now uses a password" email went out.
   passwordPromptSentAt DateTime?
   reminderFrequency    ReminderFrequency @default(BIWEEKLY)
+  // Days between reminders when reminderFrequency is CUSTOM (2–90).
+  reminderIntervalDays Int?
   lastRemindedAt       DateTime?
   // Opaque token for the one-click "stop these emails" link (set lazily).
   unsubscribeToken     String?           @unique
@@ -55,6 +57,7 @@ enum ReminderFrequency {
   WEEKLY
   BIWEEKLY
   MONTHLY
+  CUSTOM // every reminderIntervalDays days
   OFF
 }
 
@@ -127,6 +130,7 @@ model Family {
   transfers     StewardTransfer[]
   prompts       Prompt[]
   joinRequests  JoinRequest[]
+  openRequests  OpenRequest[]
   // Shareable secret for the "ask to join" link (set lazily; rotatable).
   joinCode      String?           @unique
 }
@@ -167,6 +171,7 @@ model Member {
   rulesTargeting     ReleaseRule[]       @relation("RuleTargetMember")
   releasesReceived   Release[]           @relation("ReleaseRecipient")
   eventConfirmations EventConfirmation[] @relation("ConfirmationSubject")
+  openRequests       OpenRequest[]       @relation("OpenRequester")
 
   successorSlot Successor?        @relation("SuccessorMember")
   transfersFrom StewardTransfer[] @relation("TransferFrom")
@@ -291,8 +296,13 @@ model Entry {
   updatedAt  DateTime    @updatedAt
   releasedAt DateTime?
 
-  rules    ReleaseRule[]
-  releases Release[]
+  // The author's own words for when it should be opened ("the day you buy
+  // your first house"). Shown with the title on the recipient's locked tile.
+  openWhenNote String?
+
+  rules        ReleaseRule[]
+  releases     Release[]
+  openRequests OpenRequest[]
 
   @@index([familyId])
   @@index([authorMemberId])
@@ -364,6 +374,7 @@ model ReleaseRule {
 
   releases      Release[]
   confirmations EventConfirmation[]
+  openRequests  OpenRequest[]
 
   @@index([entryId])
 }
@@ -404,6 +415,38 @@ model EventConfirmation {
 
   @@unique([ruleId, subjectMemberId])
   @@index([ruleId])
+}
+
+enum OpenRequestStatus {
+  PENDING
+  APPROVED
+  DECLINED // shown to the requester as "Not yet"
+}
+
+// A recipient asking to open a sealed letter (Dec 2026). Shown on the Sealed
+// Letters page to whoever can approve it — the living author, or the steward
+// when the author has died or left, and always the steward for letters that
+// wait on the author's death. Who approves is worked out when the request is
+// shown (lib/release/sealed.ts), not stored, so a new steward inherits the
+// queue. Approving records the rule's confirmation; the release engine does
+// the rest. One request per 14 days per letter per person.
+model OpenRequest {
+  id                String            @id @default(cuid())
+  familyId          String
+  family            Family            @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  entryId           String
+  entry             Entry             @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  ruleId            String
+  rule              ReleaseRule       @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  requesterMemberId String
+  requester         Member            @relation("OpenRequester", fields: [requesterMemberId], references: [id], onDelete: Cascade)
+  status            OpenRequestStatus @default(PENDING)
+  decidedByMemberId String?
+  decidedAt         DateTime?
+  createdAt         DateTime          @default(now())
+
+  @@index([familyId, status])
+  @@index([entryId, requesterMemberId])
 }
 
 // --- Stewardship & succession (Phase 3) ---------------------------------

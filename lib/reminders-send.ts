@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { prisma } from "./db";
 import { sendEmail } from "./mail";
 import { daySeed, suggestPrompts } from "./prompts";
-import { isReminderDue } from "./reminders";
+import { describeCadence, isReminderDue } from "./reminders";
 import { visibleEntriesFor } from "./release";
 
 /** Ensure the user has an opaque one-click unsubscribe token. */
@@ -40,6 +40,7 @@ export async function sendDueReminders(origin: string, now = new Date(), limit =
     if (
       !isReminderDue({
         frequency: user.reminderFrequency,
+        customDays: user.reminderIntervalDays,
         lastRemindedAt: user.lastRemindedAt,
         createdAt: user.createdAt,
         now,
@@ -90,7 +91,7 @@ export async function sendDueReminders(origin: string, now = new Date(), limit =
       }
       lines.push(
         "—",
-        `You get these ${user.reminderFrequency === "WEEKLY" ? "weekly" : user.reminderFrequency === "MONTHLY" ? "monthly" : "every 2 weeks"}. Change how often: ${origin}/settings`,
+        `You get these ${describeCadence(user.reminderFrequency, user.reminderIntervalDays)}. Change how often: ${origin}/settings`,
         `Stop these emails: ${unsubscribeUrl}`,
       );
 
