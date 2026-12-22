@@ -9,6 +9,11 @@ import { issueMemberInvite, requireMember } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { sendJoinDeclinedEmail } from "@/lib/mail";
 import { evaluateFamily } from "@/lib/release";
+import {
+  readLinkRows,
+  toStoredLinks,
+  validateLinkRows,
+} from "@/lib/relationships/new-member-links";
 
 async function currentOrigin(): Promise<string> {
   const h = await headers();
@@ -63,14 +68,37 @@ export async function addMember(formData: FormData) {
 
   if (!givenName || !surname) return;
 
-  const created = await prisma.member.create({
-    data: {
-      familyId: member.familyId,
-      givenName,
-      familyName: surname,
-      dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
-      dateOfDeath: dateOfDeath ? new Date(dateOfDeath) : null,
-    },
+  // Optional relationships to people already in the tree, phrased from the
+  // new person's side. Validate them all before saving anything, so a bad row
+  // never leaves a half-set-up person behind.
+  const familyIds = await prisma.member.findMany({
+    where: { familyId: member.familyId },
+    select: { id: true },
+  });
+  const checked = validateLinkRows(
+    readLinkRows(formData.entries()),
+    new Set(familyIds.map((m) => m.id)),
+  );
+  if (!checked.ok) redirect(`/family?error=${checked.error}`);
+
+  const created = await prisma.$transaction(async (tx) => {
+    const person = await tx.member.create({
+      data: {
+        familyId: member.familyId,
+        givenName,
+        familyName: surname,
+        dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
+        dateOfDeath: dateOfDeath ? new Date(dateOfDeath) : null,
+      },
+    });
+    const links = toStoredLinks(person.id, checked.links);
+    if (links.length) {
+      await tx.relationship.createMany({
+        data: links.map((l) => ({ familyId: member.familyId, ...l })),
+        skipDuplicates: true,
+      });
+    }
+    return person;
   });
 
   await reevaluate(member.familyId);

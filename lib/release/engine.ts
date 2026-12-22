@@ -63,7 +63,11 @@ export interface EngineRule {
   includeStepDescendants: boolean;
 }
 
-/** One recorded "the event happened for this person" confirmation. */
+/**
+ * One recorded "the event happened for this person" confirmation — or, for an
+ * AGE rule, "the author agrees they've reached the age" (approved request to
+ * open when no date of birth is on file).
+ */
 export interface EngineConfirmation {
   ruleId: string;
   subjectMemberId: string;
@@ -177,6 +181,9 @@ function isTriggerMet(
       return true;
 
     case "AGE":
+      // An approved "request to open" (Dec 2026) records a confirmation for an
+      // age rule when the recipient's date of birth isn't known.
+      if (confirmedKeys.has(`${rule.id}:${recipient.id}`)) return true;
       if (rule.triggerAge == null || recipient.dateOfBirth == null) return false;
       return ageInYears(recipient.dateOfBirth, now) >= rule.triggerAge;
 

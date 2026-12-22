@@ -8,8 +8,8 @@ import { HeaderLogo } from "./brand-logo";
 const TABS = [
   { href: "/home", label: "Home" },
   { href: "/entries", label: "Wisdom" },
+  { href: "/confirmations", label: "Sealed Letters" },
   { href: "/family", label: "Family" },
-  { href: "/confirmations", label: "Confirmations" },
   { href: "/steward", label: "Steward" },
   { href: "/settings", label: "Settings" },
 ];

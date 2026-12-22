@@ -23,7 +23,18 @@ import {
   type EngineMember,
   type EngineRule,
 } from "./engine";
+import {
+  approvalsFor,
+  approverFor,
+  checkRequest,
+  sealedTilesFor,
+  type ApprovalItem,
+  type SealedSnapshot,
+  type SealedTile,
+} from "./sealed";
 import { selectVisibleEntries, type VisibilityReason } from "./visibility";
+
+export type { ApprovalItem, SealedTile } from "./sealed";
 
 // --- Snapshot loading ---------------------------------------------------
 
@@ -422,4 +433,156 @@ export async function confirmEvent(input: {
     },
   });
   return evaluateFamily(input.familyId);
+}
+
+// --- Sealed Letters: locked tiles and requests to open (Dec 2026) ----
+
+async function loadSealedSnapshot(familyId: string): Promise<SealedSnapshot> {
+  const [family, members, edges, entries, confirmations, releases, requests] =
+    await Promise.all([
+      prisma.family.findUnique({ where: { id: familyId }, select: { stewardMemberId: true } }),
+      prisma.member.findMany({ where: { familyId } }),
+      loadEdges(familyId),
+      prisma.entry.findMany({
+        where: { familyId, status: { in: ["SCHEDULED", "RELEASED"] } },
+        select: {
+          id: true,
+          authorMemberId: true,
+          status: true,
+          title: true,
+          openWhenNote: true,
+          rules: true,
+        },
+      }),
+      prisma.eventConfirmation.findMany({ where: { rule: { entry: { familyId } } } }),
+      prisma.release.findMany({
+        where: { entry: { familyId } },
+        select: { entryId: true, recipientMemberId: true },
+      }),
+      prisma.openRequest.findMany({ where: { familyId } }),
+    ]);
+
+  return {
+    members: members.map((m) => ({
+      ...toEngineMember(m),
+      givenName: m.givenName,
+      familyName: m.familyName,
+    })),
+    edges,
+    entries: entries.map((e) => ({
+      id: e.id,
+      authorMemberId: e.authorMemberId,
+      status: e.status,
+      title: e.title,
+      openWhenNote: e.openWhenNote,
+    })),
+    rules: entries.flatMap((e) =>
+      e.rules.map((r) => ({ ...toEngineRule(r), triggerEventLabel: r.triggerEventLabel })),
+    ),
+    confirmations: confirmations.map((c) => ({
+      ruleId: c.ruleId,
+      subjectMemberId: c.subjectMemberId,
+    })),
+    releases,
+    requests: requests.map((r) => ({
+      id: r.id,
+      entryId: r.entryId,
+      ruleId: r.ruleId,
+      requesterMemberId: r.requesterMemberId,
+      status: r.status,
+      createdAt: r.createdAt,
+    })),
+    stewardMemberId: family?.stewardMemberId ?? null,
+    now: new Date(),
+  };
+}
+
+/**
+ * The Sealed Letters page for one person: locked tiles for letters meant for
+ * them, and the requests they're the one to decide. Titles only — bodies and
+ * attachments still go through `visibleEntriesFor` and stay absent.
+ */
+export async function sealedLettersFor(
+  familyId: string,
+  memberId: string,
+): Promise<{ tiles: SealedTile[]; approvals: ApprovalItem[] }> {
+  const snap = await loadSealedSnapshot(familyId);
+  return { tiles: sealedTilesFor(memberId, snap), approvals: approvalsFor(memberId, snap) };
+}
+
+export type RequestOpenResult =
+  | { ok: true; approverMemberId: string | null }
+  | { ok: false; reason: "not-sealed" | "not-requestable" | "cooldown" };
+
+/** Save a request to open, after re-checking eligibility and the 14-day limit. */
+export async function requestToOpen(
+  familyId: string,
+  requesterMemberId: string,
+  entryId: string,
+): Promise<RequestOpenResult> {
+  const snap = await loadSealedSnapshot(familyId);
+  const check = checkRequest(requesterMemberId, entryId, snap);
+  if (!check.ok) return check;
+
+  await prisma.openRequest.create({
+    data: { familyId, entryId, ruleId: check.ruleId, requesterMemberId },
+  });
+
+  const rule = snap.rules.find((r) => r.id === check.ruleId)!;
+  const entry = snap.entries.find((e) => e.id === entryId)!;
+  const author = snap.members.find((m) => m.id === entry.authorMemberId);
+  return { ok: true, approverMemberId: approverFor(rule, author, snap.stewardMemberId) };
+}
+
+export type DecideResult =
+  | { ok: true; requesterMemberId: string; approved: boolean }
+  | { ok: false };
+
+/**
+ * Approve or decline ("Not yet") a pending request. Only the person
+ * `approvalsFor` routes it to may decide. Approving records the rule's
+ * confirmation — or, for a letter waiting on the author's passing, the date of
+ * death — and the release engine opens it.
+ */
+export async function decideOpenRequest(input: {
+  familyId: string;
+  deciderMemberId: string;
+  requestId: string;
+  approve: boolean;
+}): Promise<DecideResult> {
+  const snap = await loadSealedSnapshot(input.familyId);
+  const item = approvalsFor(input.deciderMemberId, snap).find(
+    (a) => a.requestId === input.requestId,
+  );
+  if (!item) return { ok: false };
+
+  const now = new Date();
+  const updated = await prisma.openRequest.updateMany({
+    where: { id: item.requestId, status: "PENDING" },
+    data: {
+      status: input.approve ? "APPROVED" : "DECLINED",
+      decidedByMemberId: input.deciderMemberId,
+      decidedAt: now,
+    },
+  });
+  if (updated.count === 0) return { ok: false };
+
+  if (input.approve) {
+    if (item.effect === "record-death") {
+      await prisma.member.updateMany({
+        where: { id: item.authorMemberId, familyId: input.familyId, dateOfDeath: null },
+        data: { dateOfDeath: now },
+      });
+      await evaluateFamily(input.familyId);
+    } else {
+      await confirmEvent({
+        familyId: input.familyId,
+        ruleId: item.ruleId,
+        subjectMemberId: item.requesterMemberId,
+        confirmedByMemberId: input.deciderMemberId,
+      });
+    }
+  }
+
+  return { ok: true, requesterMemberId: item.requesterMemberId, approved: input.approve };
 }

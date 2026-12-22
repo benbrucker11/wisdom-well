@@ -1,35 +1,35 @@
 /**
- * "Your well" (Nov 2026) — pure helpers, no database.
+ * "Your well" (Dec 2026) — pure helpers, no database.
  *
  * The well fills with every piece of wisdom the person saves, drafts included
- * (decided: keep it simple, count everything). It fills in levels of 10, so it
- * keeps visibly moving for heavy contributors instead of topping out.
+ * (decided: keep it simple, count everything). No levels, badges or targets —
+ * decided Dec 2026: no gamified incentives. The water rises quickly for the
+ * first few pieces, then ever more slowly, and never reaches the top.
  *
  * "Areas to explore" shows the 14 core buckets as an invitation — which ones
  * they've shared about, which are still open. No percentages, no "complete".
  */
 import { CORE_BUCKETS } from "./prompts";
 
-export const WELL_LEVEL_SIZE = 10;
+/** The water never rises above this share of the shaft. */
+export const WELL_MAX_FILL = 0.92;
+/** Pieces at which the water is half of WELL_MAX_FILL. */
+const WELL_HALF_POINT = 10;
 
 export interface WellState {
   total: number;
-  /** 1-based level; each level holds WELL_LEVEL_SIZE pieces. */
-  level: number;
-  /** How full the current level is, 0–1 (never shows empty after the first). */
+  /** How full the well looks, 0 to under WELL_MAX_FILL. */
   fill: number;
-  /** Pieces until the next level. */
-  toNextLevel: number;
+}
+
+export function wellFill(total: number): number {
+  const n = Math.max(0, Math.floor(total));
+  return (WELL_MAX_FILL * n) / (n + WELL_HALF_POINT);
 }
 
 export function wellState(total: number): WellState {
   const n = Math.max(0, Math.floor(total));
-  const level = Math.floor(n / WELL_LEVEL_SIZE) + 1;
-  const inLevel = n % WELL_LEVEL_SIZE;
-  // A just-completed level shows a full well's worth of water at the new
-  // level's base, not an empty one: keep a small floor once anything exists.
-  const fill = n === 0 ? 0 : Math.max(inLevel / WELL_LEVEL_SIZE, 0.08);
-  return { total: n, level, fill, toNextLevel: WELL_LEVEL_SIZE - inLevel };
+  return { total: n, fill: wellFill(n) };
 }
 
 export interface BucketCoverage {

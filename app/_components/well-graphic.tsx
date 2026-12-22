@@ -1,16 +1,14 @@
 /**
  * "Your well" — a cut-away stone well whose water rises with each piece of
  * wisdom saved. Pure SVG, brand palette (stone + Deep Well + Water). `fill` is
- * 0–1 for the current level (see lib/well.ts).
+ * 0–1 (see lib/well.ts, which keeps it below full).
  */
 export function WellGraphic({
   fill,
-  level,
   label,
   size = 200,
 }: {
   fill: number;
-  level: number;
   label: string;
   size?: number;
 }) {
@@ -75,13 +73,6 @@ export function WellGraphic({
       {/* rim */}
       <ellipse cx="100" cy="40" rx="86" ry="14" fill={stoneLight} />
       <ellipse cx="100" cy="40" rx="56" ry="7" fill="var(--color-well-ink)" />
-      {/* level badge */}
-      <g>
-        <circle cx="172" cy="22" r="17" fill="var(--color-ivory)" stroke="var(--color-well)" strokeWidth="2" />
-        <text x="172" y="27" textAnchor="middle" fontSize="15" fontWeight="600" fill="var(--color-well)">
-          {level}
-        </text>
-      </g>
     </svg>
   );
 }

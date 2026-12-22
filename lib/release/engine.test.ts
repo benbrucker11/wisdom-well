@@ -264,6 +264,16 @@ describe("age triggers require a date of birth", () => {
     expect(flagged).toHaveLength(1);
     expect(flagged[0].ruleId).toBe("r");
   });
+
+  it("fires once the author approves a request to open (recorded as a confirmation)", () => {
+    const input = makeInput({
+      rules: [r],
+      members: noDob,
+      edges: [],
+      confirmations: [{ ruleId: "r", subjectMemberId: "kid" }],
+    });
+    expect(recipients(input)).toEqual(["kid"]);
+  });
 });
 
 describe("DEATH_OF_AUTHOR", () => {

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireMember } from "@/lib/auth";
 import { PROMPT_BUCKETS, findBucket } from "@/lib/prompts";
 import { visibleEntriesFor } from "@/lib/release";
+import { FamilyWell } from "./_components/family-well";
 
 const STATUS_LABEL: Record<string, string> = {
   DRAFT: "Draft",
@@ -52,6 +53,17 @@ export default async function FamilyWellPage({
   const bucketOptions = PROMPT_BUCKETS.filter((b) => bucketsSeen.has(b.slug));
   const filtered = Boolean(bucketFilter || personFilter);
 
+  // The family well: finished wisdom only (never drafts), from the same
+  // visibility check — so it holds nothing this person can't already open.
+  const wellItems = visible
+    .filter((v) => v.entry.status !== "DRAFT")
+    .map((v) => ({
+      id: v.entry.id,
+      title: v.entry.title,
+      authorName: `${v.entry.author.givenName} ${v.entry.author.familyName}`.trim(),
+      at: v.entry.createdAt,
+    }));
+
   return (
     <div className="space-y-12">
       <header className="flex flex-wrap items-baseline justify-between gap-3">
@@ -99,63 +111,69 @@ export default async function FamilyWellPage({
         </form>
       ) : null}
 
-      <section>
-        <h2 className="font-serif text-h2 text-ink">Shared with you</h2>
-        {received.length === 0 ? (
-          <p className="mt-3 text-ink-soft">
-            {filtered ? "Nothing matches that filter." : "Nothing has been shared with you yet."}
-          </p>
-        ) : (
-          <ul className="mt-4 divide-y divide-mist border-y border-mist">
-            {received.map(({ entry }) => {
-              const kind = kindLabel(entry.mediaType, entry.rawAudioUrl);
-              return (
-                <li key={entry.id} className="py-4">
-                  <Link href={`/entries/${entry.id}`} className="no-underline">
-                    <span className="font-serif text-xl text-ink">{entry.title}</span>
-                  </Link>
-                  <p className="text-sm text-ink-soft">
-                    {entry.author.givenName} {entry.author.familyName}
-                    {entry.promptBucket ? ` · ${findBucket(entry.promptBucket)?.title}` : ""}
-                    {kind ? ` · ${kind}` : ""}
-                    {entry.releasedAt ? ` · ${formatDate(entry.releasedAt)}` : ""}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <section>
-        <h2 className="font-serif text-h2 text-ink">Your wisdom</h2>
-        {mine.length === 0 ? (
-          <p className="mt-3 text-ink-soft">
-            {filtered ? "Nothing matches that filter." : "You haven’t shared anything yet."}
-          </p>
-        ) : (
-          <ul className="mt-4 divide-y divide-mist border-y border-mist">
-            {mine.map(({ entry }) => {
-              const kind = kindLabel(entry.mediaType, entry.rawAudioUrl);
-              return (
-                <li key={entry.id} className="flex items-baseline justify-between gap-4 py-4">
-                  <div>
+      <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="space-y-12">
+        <section>
+          <h2 className="font-serif text-h2 text-ink">Shared with you</h2>
+          {received.length === 0 ? (
+            <p className="mt-3 text-ink-soft">
+              {filtered ? "Nothing matches that filter." : "Nothing has been shared with you yet."}
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-mist border-y border-mist">
+              {received.map(({ entry }) => {
+                const kind = kindLabel(entry.mediaType, entry.rawAudioUrl);
+                return (
+                  <li key={entry.id} className="py-4">
                     <Link href={`/entries/${entry.id}`} className="no-underline">
                       <span className="font-serif text-xl text-ink">{entry.title}</span>
                     </Link>
                     <p className="text-sm text-ink-soft">
-                      {entry.promptBucket ? `${findBucket(entry.promptBucket)?.title} · ` : ""}
-                      {kind ? `${kind} · ` : ""}
-                      {formatDate(entry.createdAt)}
+                      {entry.author.givenName} {entry.author.familyName}
+                      {entry.promptBucket ? ` · ${findBucket(entry.promptBucket)?.title}` : ""}
+                      {kind ? ` · ${kind}` : ""}
+                      {entry.releasedAt ? ` · ${formatDate(entry.releasedAt)}` : ""}
                     </p>
-                  </div>
-                  <span className="shrink-0 text-sm text-ink-soft">{STATUS_LABEL[entry.status]}</span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section>
+          <h2 className="font-serif text-h2 text-ink">Your wisdom</h2>
+          {mine.length === 0 ? (
+            <p className="mt-3 text-ink-soft">
+              {filtered ? "Nothing matches that filter." : "You haven’t shared anything yet."}
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-mist border-y border-mist">
+              {mine.map(({ entry }) => {
+                const kind = kindLabel(entry.mediaType, entry.rawAudioUrl);
+                return (
+                  <li key={entry.id} className="flex items-baseline justify-between gap-4 py-4">
+                    <div>
+                      <Link href={`/entries/${entry.id}`} className="no-underline">
+                        <span className="font-serif text-xl text-ink">{entry.title}</span>
+                      </Link>
+                      <p className="text-sm text-ink-soft">
+                        {entry.promptBucket ? `${findBucket(entry.promptBucket)?.title} · ` : ""}
+                        {kind ? `${kind} · ` : ""}
+                        {formatDate(entry.createdAt)}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-sm text-ink-soft">{STATUS_LABEL[entry.status]}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+        </div>
+
+        <FamilyWell items={wellItems} />
+      </div>
     </div>
   );
 }

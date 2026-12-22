@@ -1,21 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { isReminderDue } from "./reminders";
-import { WELL_LEVEL_SIZE, bucketCoverage, wellState } from "./well";
+import { describeCadence, isReminderDue, parseCustomInterval } from "./reminders";
+import { WELL_MAX_FILL, bucketCoverage, wellState } from "./well";
 
 describe("wellState", () => {
   it("is empty at zero", () => {
-    expect(wellState(0)).toEqual({ total: 0, level: 1, fill: 0, toNextLevel: WELL_LEVEL_SIZE });
+    expect(wellState(0)).toEqual({ total: 0, fill: 0 });
   });
 
-  it("counts everything and fills in levels of 10", () => {
-    expect(wellState(3)).toMatchObject({ level: 1, fill: 0.3, toNextLevel: 7 });
-    expect(wellState(10)).toMatchObject({ level: 2, toNextLevel: 10 });
-    expect(wellState(27)).toMatchObject({ level: 3, fill: 0.7 });
+  it("rises with every piece, quickly at first and then more slowly", () => {
+    let prev = 0;
+    let prevStep = Infinity;
+    for (let n = 1; n <= 200; n++) {
+      const { fill } = wellState(n);
+      const step = fill - prev;
+      expect(step).toBeGreaterThan(0);
+      expect(step).toBeLessThan(prevStep);
+      prev = fill;
+      prevStep = step;
+    }
   });
 
-  it("never looks empty once something has been shared", () => {
-    expect(wellState(10).fill).toBeGreaterThan(0);
-    expect(wellState(1).fill).toBeGreaterThan(0);
+  it("is visibly non-empty after the first piece", () => {
+    expect(wellState(1).fill).toBeGreaterThan(0.05);
+  });
+
+  it("never shows as full", () => {
+    expect(wellState(1_000_000).fill).toBeLessThan(WELL_MAX_FILL);
   });
 });
 
@@ -61,5 +71,35 @@ describe("isReminderDue", () => {
     expect(due("BIWEEKLY", "2026-11-15T12:00:00Z")).toBe(true);
     expect(due("MONTHLY", "2026-11-20T12:00:00Z")).toBe(false);
     expect(due("MONTHLY", "2026-12-01T12:00:00Z")).toBe(true);
+  });
+
+  it("uses the person's own day count for CUSTOM", () => {
+    const last = at("2026-11-01T12:00:00Z");
+    const due = (customDays: number | null, now: string) =>
+      isReminderDue({ frequency: "CUSTOM", customDays, lastRemindedAt: last, createdAt: created, now: at(now) });
+    expect(due(3, "2026-11-03T12:00:00Z")).toBe(false);
+    expect(due(3, "2026-11-04T12:00:00Z")).toBe(true);
+    expect(due(90, "2027-01-29T00:00:00Z")).toBe(false);
+    expect(due(90, "2027-01-30T12:00:00Z")).toBe(true);
+    // Missing or out-of-range falls back to every 2 weeks, never silence.
+    expect(due(null, "2026-11-15T12:00:00Z")).toBe(true);
+    expect(due(500, "2026-11-08T12:00:00Z")).toBe(false);
+  });
+});
+
+describe("parseCustomInterval", () => {
+  it("accepts whole numbers from 2 to 90 only", () => {
+    expect(parseCustomInterval("2")).toBe(2);
+    expect(parseCustomInterval(" 90 ")).toBe(90);
+    for (const bad of ["1", "91", "0", "-5", "3.5", "", "ten", "1e1"]) {
+      expect(parseCustomInterval(bad)).toBeNull();
+    }
+  });
+});
+
+describe("describeCadence", () => {
+  it("reads naturally in the email footer", () => {
+    expect(describeCadence("WEEKLY", null)).toBe("weekly");
+    expect(describeCadence("CUSTOM", 5)).toBe("every 5 days");
   });
 });

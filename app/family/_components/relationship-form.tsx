@@ -5,7 +5,7 @@ import { useState } from "react";
 type RelType = "PARENT_OF" | "CHILD_OF" | "SPOUSE_OF" | "SIBLING_OF" | "CUSTOM";
 
 /**
- * "Record a relationship" — a client component only so the parent-type and
+ * "Link two people already in the tree" — a client component only so the parent-type and
  * custom-label fields appear when they apply. Submits to the `addRelationship`
  * server action passed in.
  */

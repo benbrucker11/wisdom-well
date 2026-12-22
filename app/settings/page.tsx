@@ -1,14 +1,19 @@
 import Link from "next/link";
 import { requireMember } from "@/lib/auth";
-import { REMINDER_LABEL, type ReminderFrequency } from "@/lib/reminders";
+import {
+  CUSTOM_INTERVAL_MAX,
+  CUSTOM_INTERVAL_MIN,
+  REMINDER_LABEL,
+  type ReminderFrequency,
+} from "@/lib/reminders";
 import { setReminderFrequency } from "./actions";
 
-const OPTIONS: ReminderFrequency[] = ["WEEKLY", "BIWEEKLY", "MONTHLY", "OFF"];
+const OPTIONS: ReminderFrequency[] = ["WEEKLY", "BIWEEKLY", "MONTHLY", "CUSTOM", "OFF"];
 
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string }>;
+  searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
   const { user } = await requireMember();
   const sp = await searchParams;
@@ -20,6 +25,12 @@ export default async function SettingsPage({
       {sp.saved ? (
         <p className="rounded-field border border-success/40 bg-success/10 p-3 text-sm text-success">
           Saved.
+        </p>
+      ) : null}
+      {sp.error === "custom-days" ? (
+        <p className="rounded-field border border-danger/40 bg-danger/5 p-3 text-sm text-danger">
+          Enter a whole number of days from {CUSTOM_INTERVAL_MIN} to {CUSTOM_INTERVAL_MAX}.
+          Nothing was changed.
         </p>
       ) : null}
 
@@ -42,10 +53,30 @@ export default async function SettingsPage({
                   value={f}
                   defaultChecked={user.reminderFrequency === f}
                 />
-                <span className="text-ink">
-                  {REMINDER_LABEL[f]}
-                  {f === "BIWEEKLY" ? <span className="text-ink-soft"> (default)</span> : null}
-                </span>
+                {f === "CUSTOM" ? (
+                  <span className="flex flex-wrap items-center gap-2 text-ink">
+                    Every
+                    <input
+                      type="number"
+                      name="customDays"
+                      min={CUSTOM_INTERVAL_MIN}
+                      max={CUSTOM_INTERVAL_MAX}
+                      step={1}
+                      defaultValue={user.reminderIntervalDays ?? 10}
+                      aria-label={`Number of days between reminders (${CUSTOM_INTERVAL_MIN} to ${CUSTOM_INTERVAL_MAX})`}
+                      className="field w-20 py-1 text-center"
+                    />
+                    days
+                    <span className="text-sm text-ink-soft">
+                      ({CUSTOM_INTERVAL_MIN}–{CUSTOM_INTERVAL_MAX})
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-ink">
+                    {REMINDER_LABEL[f]}
+                    {f === "BIWEEKLY" ? <span className="text-ink-soft"> (default)</span> : null}
+                  </span>
+                )}
               </label>
             ))}
           </fieldset>

@@ -16,6 +16,7 @@ import {
   publishEntry,
   reopenTranscript,
   unscheduleEntry,
+  setOpenWhenNote,
   updateEntry,
 } from "../actions";
 import { MediaUpload } from "../_components/media-upload";
@@ -332,6 +333,28 @@ export default async function EntryPage({
         <div className="mt-5">
           <RuleBuilder entryId={full.id} members={memberOptions} />
         </div>
+
+        <form action={setOpenWhenNote} className="mt-6 space-y-2">
+          <input type="hidden" name="entryId" value={full.id} />
+          <label className="block text-sm text-ink-soft">
+            In your own words, when should this be opened? (optional)
+            <input
+              name="openWhenNote"
+              maxLength={200}
+              defaultValue={full.openWhenNote ?? ""}
+              placeholder="e.g. The day you move into your first home"
+              className="field mt-1"
+            />
+          </label>
+          <p className="text-xs text-ink-soft">
+            The people this is meant for see its title and this note on a locked tile
+            on their Sealed Letters page until it opens. They never see what it says
+            until then.
+          </p>
+          <button type="submit" className="btn btn-secondary btn-sm">
+            Save note
+          </button>
+        </form>
       </section>
 
       {/* Recipients so far */}
@@ -398,7 +421,7 @@ export default async function EntryPage({
         <p className="text-sm text-ink-soft">
           Published. Rules with a future trigger will release on their own; life
           events wait for confirmation on the{" "}
-          <Link href="/confirmations">confirmations</Link> page.
+          <Link href="/confirmations">Sealed Letters</Link> page.
         </p>
       ) : null}
     </div>

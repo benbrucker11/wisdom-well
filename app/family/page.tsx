@@ -4,6 +4,7 @@ import { requireMember } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { describeFamilyFrom } from "@/lib/relationships";
 import { requestOrigin } from "@/lib/request-origin";
+import { AddPersonForm } from "./_components/add-person-form";
 import { RelationshipForm } from "./_components/relationship-form";
 import { FamilyTreeDiagram } from "./_components/tree-diagram";
 import {
@@ -153,6 +154,12 @@ export default async function FamilyPage({
       {sp.error === "custom-label" ? (
         <p className="rounded-field border border-danger/40 bg-danger/5 p-3 text-sm text-danger">
           Give the custom relationship a label, like &ldquo;godfather&rdquo;.
+        </p>
+      ) : null}
+      {sp.error === "invalid-link" ? (
+        <p className="rounded-field border border-danger/40 bg-danger/5 p-3 text-sm text-danger">
+          One of those relationships couldn&rsquo;t be saved &mdash; pick someone
+          from the list and try again. Nobody was added.
         </p>
       ) : null}
 
@@ -507,63 +514,33 @@ export default async function FamilyPage({
 
       {/* --- Editing the tree (steward only) ------------------------------ */}
       {isSteward ? (
-      <section className="grid gap-10 md:grid-cols-2">
-        <div>
+      <div className="space-y-12">
+        <section>
           <h2 className="font-serif text-h2 text-ink">Add a person</h2>
-          <form action={addMember} className="mt-4 space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                name="givenName"
-                required
-                placeholder="Given name"
-                className="field"
-              />
-              <input
-                name="surname"
-                required
-                placeholder="Family name"
-                defaultValue={family.name.replace(/^The\s+|\s+Family$/gi, "")}
-                className="field"
-              />
-            </div>
-            <label className="block text-sm text-ink-soft">
-              Date of birth
-              <input type="date" name="dateOfBirth" className="field mt-1" />
-            </label>
-            <label className="block text-sm text-ink-soft">
-              Date of death (if applicable)
-              <input type="date" name="dateOfDeath" className="field mt-1" />
-            </label>
-            <label className="block text-sm text-ink-soft">
-              Email (optional — invite them to sign in)
-              <input
-                type="email"
-                name="email"
-                placeholder="their.email@example.com"
-                className="field mt-1"
-              />
-            </label>
-            <button type="submit" className="btn btn-primary">
-              Add person
-            </button>
-          </form>
-        </div>
+          <AddPersonForm
+            action={addMember}
+            members={members.map((m) => ({ id: m.id, name: fullName(m) }))}
+            defaultSurname={family.name.replace(/^The\s+|\s+Family$/gi, "")}
+          />
+        </section>
 
-        <div>
-          <h2 className="font-serif text-h2 text-ink">Record a relationship</h2>
-          {members.length < 2 ? (
-            <p className="mt-4 text-ink-soft">
-              Add another person first.
+        {members.length >= 2 ? (
+          <section className="max-w-xl">
+            <h2 className="font-serif text-h2 text-ink">
+              Link two people already in the tree
+            </h2>
+            <p className="mt-1 text-sm text-ink-soft">
+              For relationships you didn&rsquo;t record when adding someone
+              &mdash; a marriage, a second parent, a sibling.
             </p>
-          ) : (
             <RelationshipForm
               action={addRelationship}
               members={members.map((m) => ({ id: m.id, name: fullName(m) }))}
               defaultFromId={focusId}
             />
-          )}
-        </div>
-      </section>
+          </section>
+        ) : null}
+      </div>
       ) : (
         <p className="card card-muted text-sm text-ink-soft">
           The family&rsquo;s steward adds people, sends invites, and records

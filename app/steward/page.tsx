@@ -276,7 +276,7 @@ export default async function StewardPage({
         </div>
       </section>
 
-      {/* Steward-only: content-free overview (moved here from Confirmations) */}
+      {/* Steward-only: content-free overview (moved here from Sealed Letters) */}
       {isSteward && stats ? (
         <section className="card card-muted">
           <h2 className="font-serif text-h2 text-ink">The well at a glance</h2>
@@ -321,7 +321,7 @@ export default async function StewardPage({
 
           <p className="mt-4 text-sm text-ink-soft">
             Life events waiting on confirmation are on the{" "}
-            <Link href="/confirmations">confirmations</Link> page.
+            <Link href="/confirmations">Sealed Letters</Link> page.
           </p>
         </section>
       ) : null}
